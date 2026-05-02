@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios'
+import type { AxiosProgressEvent } from 'axios'
 import { backendBaseUrl, popularLabelsDefaultLimit, searchLabelsDefaultLimit } from '@/lib/constants'
 import { errorMessage } from '@/lib/utils'
 import { useSettingsStore } from '@/stores/settings'
@@ -142,6 +143,7 @@ export type QueryRequest = {
 
 export type QueryResponse = {
   response: string
+  references?: Array<Record<string, any>> | null
 }
 
 export type EntityUpdateResponse = {
@@ -241,7 +243,7 @@ export type AuthStatusResponse = {
   auth_configured: boolean
   access_token?: string
   token_type?: string
-  auth_mode?: 'enabled' | 'disabled'
+  auth_mode?: 'enabled' | 'disabled' | 'enterprise'
   message?: string
   core_version?: string
   api_version?: string
@@ -267,12 +269,520 @@ export type PipelineStatusResponse = {
 export type LoginResponse = {
   access_token: string
   token_type: string
-  auth_mode?: 'enabled' | 'disabled'  // Authentication mode identifier
+  auth_mode?: 'enabled' | 'disabled' | 'enterprise'  // Authentication mode identifier
   message?: string                    // Optional message
   core_version?: string
   api_version?: string
   webui_title?: string
   webui_description?: string
+  principal?: LittleBullPrincipal
+}
+
+export type LittleBullPrincipal = {
+  user_id: string
+  sub: string
+  tenant_id: string | null
+  is_master_global: boolean
+  roles: string[]
+  workspace_ids: string[]
+  permission_version: number
+  permissions: string[]
+}
+
+export type LittleBullArea = {
+  id: string
+  label: string
+  slug: string
+  description: string
+  privacy: string
+  document_count: number
+  ready_count: number
+  processing_count: number
+  accent: string
+  emoji: string
+  data_plane_attached?: boolean
+  chat_model_id?: string | null
+  embedding_model_id?: string | null
+  embedding_reindex_required?: boolean
+}
+
+export type LittleBullKnowledgeGroup = {
+  group_id: string
+  tenant_id?: string | null
+  workspace_id: string
+  slug: string
+  name: string
+  description: string
+  privacy: string
+  color: string
+  metadata: Record<string, any>
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export type LittleBullKnowledgeSubgroup = {
+  subgroup_id: string
+  tenant_id?: string | null
+  workspace_id: string
+  group_id: string
+  slug: string
+  name: string
+  description: string
+  privacy: string
+  metadata: Record<string, any>
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export type LittleBullDocument = {
+  id: string
+  file_path: string
+  title: string
+  status: string
+  content_summary: string
+  content_length: number
+  group_id?: string | null
+  subgroup_id?: string | null
+  registry_document_id?: string | null
+  updated_at?: string | null
+  created_at?: string | null
+  track_id?: string | null
+  chunks_count?: number | null
+  metadata: Record<string, any>
+}
+
+export type LittleBullDocumentsResponse = {
+  documents: LittleBullDocument[]
+  total_count: number
+  status_counts: Record<string, number>
+}
+
+export type LittleBullQueryRequest = {
+  workspace_id: string
+  query: string
+  mode?: QueryMode
+  response_type?: string
+  top_k?: number
+  include_references?: boolean
+  include_chunk_content?: boolean
+  conversation_history?: Message[]
+  confidentiality?: 'normal' | 'sensivel' | 'privado'
+  model_profile?: string
+  agent_id?: string | null
+}
+
+export type LittleBullQueryResponse = {
+  response: string
+  references: Array<Record<string, any>>
+  workspace_id: string
+  model_profile: string
+}
+
+export type LittleBullUploadResponse = {
+  status: string
+  message: string
+  track_id?: string | null
+  workspace_id: string
+  group_id?: string | null
+  subgroup_id?: string | null
+  registry_document_id?: string | null
+}
+
+export type LittleBullReindexArchivedResponse = {
+  status: string
+  message: string
+  track_id?: string | null
+  workspace_id: string
+  recovered_count: number
+  skipped_count: number
+  files: string[]
+}
+
+export type LittleBullActivityItem = {
+  id: string
+  action: string
+  result: string
+  created_at: string
+  actor_user_id: string
+  workspace_id?: string | null
+  metadata: Record<string, any>
+}
+
+export type LittleBullAssistant = {
+  id: string
+  name: string
+  description: string
+  enabled: boolean
+  response_rules: string[]
+}
+
+export type LittleBullModelUsage = 'chat' | 'embedding' | 'rerank' | 'agent'
+
+export type LittleBullModelSetting = {
+  model_setting_id?: string | null
+  tenant_id?: string | null
+  workspace_id?: string | null
+  usage: LittleBullModelUsage
+  provider: string
+  binding: string
+  binding_host: string
+  model_id: string
+  display_name: string
+  enabled: boolean
+  is_default: boolean
+  config: Record<string, any>
+  created_by?: string | null
+  updated_by?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export type LittleBullEmbeddingCatalogItem = {
+  model_id: string
+  display_name: string
+  provider: string
+  binding: string
+  binding_host: string
+  context_length: number
+  prompt_cost_per_million_tokens: number
+  prompt_cost_per_token: number
+  estimated_cost_100k_tokens: number
+  estimated_cost_200k_tokens: number
+  quality_tier: string
+  recommended_chunk_tokens: number
+  notes: string
+}
+
+export type LittleBullKnowledgeBase = {
+  workspace_id: string
+  tenant_id?: string | null
+  name: string
+  slug: string
+  description: string
+  privacy: string
+  data_plane_attached: boolean
+  document_count: number
+  ready_count: number
+  processing_count: number
+  chat_model?: LittleBullModelSetting | null
+  embedding_model?: LittleBullModelSetting | null
+  embedding_reindex_required: boolean
+  embedding_estimated_tokens: number
+  embedding_estimated_cost_usd: number
+}
+
+export type LittleBullKnowledgeBaseUpsertRequest = {
+  workspace_id?: string | null
+  name: string
+  slug?: string | null
+  description?: string
+  privacy?: string
+  embedding_model_id?: string | null
+  estimated_tokens?: number | null
+}
+
+export type LittleBullKnowledgeBaseAttachResponse = {
+  status: string
+  message: string
+  workspace_id: string
+  data_plane_attached: boolean
+  input_dir?: string | null
+  working_dir?: string | null
+}
+
+export type LittleBullKnowledgeBaseReindexResponse = {
+  status: string
+  message: string
+  workspace_id: string
+  track_id?: string | null
+  approval?: LittleBullApproval | null
+  destructive_rebuild?: boolean
+  snapshot_id?: string | null
+  snapshot_path?: string | null
+  rollback_available?: boolean
+  queued_count: number
+  skipped_count: number
+  files: string[]
+}
+
+export type LittleBullEmbeddingCostEstimateRequest = {
+  workspace_id: string
+  model_id: string
+  estimated_tokens?: number | null
+  page_count?: number | null
+  words_per_page?: number
+}
+
+export type LittleBullEmbeddingCostEstimateResponse = {
+  workspace_id: string
+  model_id: string
+  display_name: string
+  estimated_tokens: number
+  estimated_cost_usd: number
+  prompt_cost_per_million_tokens: number
+  context_length: number
+  recommended_chunk_tokens: number
+  reindex_required: boolean
+  notes: string[]
+}
+
+export type LittleBullAgentStudioConfig = {
+  schema_version?: number
+  identity?: {
+    mission?: string
+    when_to_use?: string
+    when_not_to_use?: string
+    audience?: string
+  }
+  model?: {
+    profile?: string
+    temperature?: number
+    max_tokens?: number
+    cost_limit?: string
+    fallback_model_setting_id?: string
+  }
+  knowledge?: {
+    retrieval_mode?: QueryMode
+    allowed_workspace_ids?: string[]
+    allowed_labels?: string[]
+    require_sources?: boolean
+    block_without_context?: boolean
+  }
+  persona?: {
+    tone?: string
+    formality?: string
+    verbosity?: string
+    technical_level?: string
+    humor?: string
+    posture?: string
+  }
+  ethics?: {
+    principles?: string[]
+    refusal_rules?: string[]
+    human_approval_triggers?: string[]
+    sensitive_topics?: string[]
+    privacy_rules?: string[]
+  }
+  vocabulary?: {
+    preferred_terms?: string[]
+    forbidden_terms?: string[]
+    required_phrases?: string[]
+    forbidden_phrases?: string[]
+  }
+  tools_policy?: {
+    allowed_tools?: string[]
+    approval_required_tools?: string[]
+    disabled_tools?: string[]
+  }
+  memory?: {
+    enabled?: boolean
+    scope?: 'conversation' | 'user' | 'workspace'
+    retention_days?: number
+    never_save?: string[]
+  }
+  output?: {
+    default_format?: string
+    include_sources?: boolean
+    include_next_steps?: boolean
+    include_uncertainty?: boolean
+    template?: string
+  }
+  tests?: Array<{
+    name?: string
+    input?: string
+    expected_behavior?: string
+    forbidden_behavior?: string
+  }>
+} & Record<string, any>
+
+export type LittleBullAgentConfig = {
+  agent_id?: string | null
+  tenant_id?: string | null
+  workspace_id?: string | null
+  name: string
+  description: string
+  enabled: boolean
+  model_setting_id?: string | null
+  system_prompt: string
+  response_rules: string[]
+  tools: string[]
+  config: LittleBullAgentStudioConfig
+  created_by?: string | null
+  updated_by?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export type LittleBullAgentStudioIssue = {
+  severity: 'error' | 'warning'
+  field: string
+  message: string
+}
+
+export type LittleBullAgentStudioPreviewResponse = {
+  agent: LittleBullAgentConfig
+  issues: LittleBullAgentStudioIssue[]
+  readiness_score: number
+  ready_to_publish: boolean
+  compiled_prompt: string
+  test_input: string
+  test_summary: string
+}
+
+export type LittleBullConversationMessage = {
+  message_id?: string | null
+  id?: string | null
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  references: Array<Record<string, any>>
+  metadata?: Record<string, any>
+  created_at?: string | null
+}
+
+export type LittleBullConversation = {
+  conversation_id: string
+  tenant_id?: string | null
+  workspace_id: string
+  user_id: string
+  title: string
+  agent_id?: string | null
+  model_profile: string
+  confidentiality: string
+  message_count: number
+  messages?: LittleBullConversationMessage[]
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export type LittleBullCorrelationSuggestion = {
+  suggestion_id: string
+  tenant_id?: string | null
+  workspace_id: string
+  user_id: string
+  source_label: string
+  target_label: string
+  reason: string
+  status: 'pending' | 'approved' | 'rejected'
+  metadata: Record<string, any>
+  created_at?: string | null
+  decided_at?: string | null
+  decided_by?: string | null
+}
+
+export type LittleBullApproval = {
+  approval_id: string
+  action: string
+  actor_user_id: string
+  tenant_id: string | null
+  workspace_id: string | null
+  payload_hash: string
+  reason: string
+  status: 'pending' | 'approved' | 'executing' | 'executed' | 'failed' | 'rejected'
+  requested_at: string
+  decided_at?: string | null
+  decided_by?: string | null
+  metadata: Record<string, any>
+}
+
+export type LittleBullDeleteDocumentResponse =
+  | {
+    status: 'success'
+    message: string
+    doc_id: string
+  }
+  | {
+    status: 'pending_approval'
+    message: string
+    approval: LittleBullApproval
+  }
+
+export type LittleBullAuditEvent = {
+  event_id: string
+  actor_user_id: string
+  action: string
+  tenant_id: string | null
+  workspace_id: string | null
+  result: string
+  approval_id?: string | null
+  model?: string | null
+  metadata: Record<string, any>
+  created_at: string
+}
+
+export type LittleBullCostPeriodSummary = {
+  name: string
+  since?: string | null
+  request_count: number
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  estimated_cost_usd: number
+  actual_cost_usd: number
+  cost_usd: number
+}
+
+export type LittleBullCostBreakdownItem = {
+  key: string
+  label: string
+  request_count: number
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  estimated_cost_usd: number
+  actual_cost_usd: number
+  cost_usd: number
+  metadata?: Record<string, any>
+}
+
+export type LittleBullCostSummaryResponse = {
+  workspace_id: string
+  currency: string
+  periods: Record<string, LittleBullCostPeriodSummary>
+  by_user: LittleBullCostBreakdownItem[]
+  by_agent: LittleBullCostBreakdownItem[]
+  by_model: LittleBullCostBreakdownItem[]
+  by_group_subgroup: LittleBullCostBreakdownItem[]
+  by_operation: LittleBullCostBreakdownItem[]
+}
+
+export type LittleBullKnowledgeDossier = {
+  knowledge_dossier_id: string
+  tenant_id?: string | null
+  workspace_id: string
+  group_id?: string | null
+  subgroup_id?: string | null
+  title: string
+  slug: string
+  dossier_kind: string
+  status: string
+  content_refs: Array<Record<string, any>>
+  export_policy: Record<string, any>
+  approval_id?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export type LittleBullLegalMatterExtractionRun = {
+  legal_matter_extraction_run_id: string
+  tenant_id?: string | null
+  workspace_id: string
+  group_id?: string | null
+  subgroup_id?: string | null
+  document_id?: string | null
+  matter_reference: string
+  extraction_model_id: string
+  schema_version: string
+  run_status: string
+  extracted_payload: Record<string, any>
+  source_refs: Array<Record<string, any>>
+  confidence?: number | null
+  review_status: 'pending' | 'approved' | 'rejected' | 'needs_changes'
+  requires_human_review: boolean
+  approved_by?: string | null
+  approved_at?: string | null
+  error_message?: string
+  created_at?: string | null
+  updated_at?: string | null
 }
 
 export const InvalidApiKeyError = 'Invalid API Key'
@@ -453,24 +963,42 @@ axiosInstance.interceptors.response.use(
 export const queryGraphs = async (
   label: string,
   maxDepth: number,
-  maxNodes: number
+  maxNodes: number,
+  workspaceId?: string
 ): Promise<LightragGraphType> => {
-  const response = await axiosInstance.get(`/graphs?label=${encodeURIComponent(label)}&max_depth=${maxDepth}&max_nodes=${maxNodes}`)
+  const response = workspaceId
+    ? await axiosInstance.get('/little-bull/graph', {
+      params: { workspace_id: workspaceId, label, max_depth: maxDepth, max_nodes: maxNodes }
+    })
+    : await axiosInstance.get(`/graphs?label=${encodeURIComponent(label)}&max_depth=${maxDepth}&max_nodes=${maxNodes}`)
   return response.data
 }
 
-export const getGraphLabels = async (): Promise<string[]> => {
-  const response = await axiosInstance.get('/graph/label/list')
+export const getGraphLabels = async (workspaceId?: string): Promise<string[]> => {
+  const response = workspaceId
+    ? await axiosInstance.get('/little-bull/graph/label/list', { params: { workspace_id: workspaceId } })
+    : await axiosInstance.get('/graph/label/list')
   return response.data
 }
 
-export const getPopularLabels = async (limit: number = popularLabelsDefaultLimit): Promise<string[]> => {
-  const response = await axiosInstance.get(`/graph/label/popular?limit=${limit}`)
+export const getPopularLabels = async (
+  limit: number = popularLabelsDefaultLimit,
+  workspaceId?: string
+): Promise<string[]> => {
+  const response = workspaceId
+    ? await axiosInstance.get('/little-bull/graph/label/popular', { params: { workspace_id: workspaceId, limit } })
+    : await axiosInstance.get(`/graph/label/popular?limit=${limit}`)
   return response.data
 }
 
-export const searchLabels = async (query: string, limit: number = searchLabelsDefaultLimit): Promise<string[]> => {
-  const response = await axiosInstance.get(`/graph/label/search?q=${encodeURIComponent(query)}&limit=${limit}`)
+export const searchLabels = async (
+  query: string,
+  limit: number = searchLabelsDefaultLimit,
+  workspaceId?: string
+): Promise<string[]> => {
+  const response = workspaceId
+    ? await axiosInstance.get('/little-bull/graph/label/search', { params: { workspace_id: workspaceId, q: query, limit } })
+    : await axiosInstance.get(`/graph/label/search?q=${encodeURIComponent(query)}&limit=${limit}`)
   return response.data
 }
 
@@ -860,7 +1388,7 @@ export const getAuthStatus = async (): Promise<AuthStatusResponse> => {
     });
 
     // Check if response is HTML (which indicates a redirect or wrong endpoint)
-    const contentType = response.headers['content-type'] || '';
+    const contentType = String(response.headers['content-type'] ?? '');
     if (contentType.includes('text/html')) {
       console.warn('Received HTML response instead of JSON for auth-status endpoint');
       return {
@@ -930,6 +1458,365 @@ export const loginToServer = async (username: string, password: string): Promise
   });
 
   return response.data;
+}
+
+export const getLittleBullMe = async (): Promise<LittleBullPrincipal> => {
+  const response = await axiosInstance.get('/auth/me')
+  return response.data
+}
+
+export const getLittleBullAreas = async (): Promise<LittleBullArea[]> => {
+  const response = await axiosInstance.get('/little-bull/areas')
+  return response.data.areas
+}
+
+export const getLittleBullKnowledgeGroups = async (
+  workspaceId: string
+): Promise<LittleBullKnowledgeGroup[]> => {
+  const response = await axiosInstance.get('/little-bull/knowledge-groups', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data.groups
+}
+
+export const getLittleBullKnowledgeSubgroups = async (
+  workspaceId: string,
+  groupId?: string | null
+): Promise<LittleBullKnowledgeSubgroup[]> => {
+  const response = await axiosInstance.get('/little-bull/knowledge-subgroups', {
+    params: { workspace_id: workspaceId, group_id: groupId || undefined }
+  })
+  return response.data.subgroups
+}
+
+export const getLittleBullDocuments = async (
+  workspaceId: string,
+  page: number = 1,
+  pageSize: number = 50
+): Promise<LittleBullDocumentsResponse> => {
+  const response = await axiosInstance.get('/little-bull/documents', {
+    params: { workspace_id: workspaceId, page, page_size: pageSize }
+  })
+  return response.data
+}
+
+type LittleBullDocumentConfidentiality = 'normal' | 'sensivel' | 'privado'
+
+type LittleBullUploadDocumentConfig = {
+  params: {
+    workspace_id: string
+    group_id: string
+    subgroup_id: string
+    confidentiality: LittleBullDocumentConfidentiality
+  }
+  headers: { 'Content-Type': string }
+  onUploadProgress?: (progressEvent: AxiosProgressEvent) => void
+}
+
+const defaultLittleBullUploadPost = async (
+  formData: FormData,
+  config: LittleBullUploadDocumentConfig
+): Promise<LittleBullUploadResponse> => {
+  const response = await axiosInstance.post('/little-bull/documents/upload', formData, config)
+  return response.data
+}
+
+let littleBullUploadPost = defaultLittleBullUploadPost
+
+export const uploadLittleBullDocument = async (
+  workspaceId: string,
+  groupId: string,
+  subgroupId: string,
+  file: File,
+  confidentiality: LittleBullDocumentConfidentiality = 'normal',
+  onUploadProgress?: (percentCompleted: number) => void
+): Promise<LittleBullUploadResponse> => {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  return littleBullUploadPost(formData, {
+    params: { workspace_id: workspaceId, group_id: groupId, subgroup_id: subgroupId, confidentiality },
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress:
+      onUploadProgress !== undefined
+        ? (progressEvent) => {
+          const total = progressEvent.total || progressEvent.loaded || 1
+          onUploadProgress(Math.round((progressEvent.loaded * 100) / total))
+        }
+        : undefined
+  })
+}
+
+export const reindexLittleBullArchivedDocuments = async (
+  workspaceId: string
+): Promise<LittleBullReindexArchivedResponse> => {
+  const response = await axiosInstance.post('/little-bull/documents/reindex-archived', null, {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data
+}
+
+export const deleteLittleBullDocument = async (
+  workspaceId: string,
+  documentId: string
+): Promise<LittleBullDeleteDocumentResponse> => {
+  const response = await axiosInstance.delete(`/little-bull/documents/${encodeURIComponent(documentId)}`, {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data
+}
+
+export const queryLittleBull = async (
+  request: LittleBullQueryRequest
+): Promise<LittleBullQueryResponse> => {
+  const response = await axiosInstance.post('/little-bull/query', request)
+  return response.data
+}
+
+export const getLittleBullActivity = async (
+  workspaceId: string,
+  limit: number = 50
+): Promise<LittleBullActivityItem[]> => {
+  const response = await axiosInstance.get('/little-bull/activity', {
+    params: { workspace_id: workspaceId, limit }
+  })
+  return response.data.activity
+}
+
+export const getLittleBullAssistants = async (
+  workspaceId: string
+): Promise<LittleBullAssistant[]> => {
+  const response = await axiosInstance.get('/little-bull/assistants', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data.assistants
+}
+
+export const getLittleBullAdminModels = async (
+  workspaceId: string
+): Promise<LittleBullModelSetting[]> => {
+  const response = await axiosInstance.get('/little-bull/admin/models', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data.models
+}
+
+export const saveLittleBullAdminModel = async (
+  workspaceId: string,
+  model: LittleBullModelSetting
+): Promise<LittleBullModelSetting> => {
+  const response = await axiosInstance.post('/little-bull/admin/models', model, {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data
+}
+
+export const getLittleBullEmbeddingCatalog = async (): Promise<LittleBullEmbeddingCatalogItem[]> => {
+  const response = await axiosInstance.get('/little-bull/admin/embedding-models')
+  return response.data.models
+}
+
+export const getLittleBullKnowledgeBases = async (): Promise<LittleBullKnowledgeBase[]> => {
+  const response = await axiosInstance.get('/little-bull/admin/knowledge-bases')
+  return response.data.knowledge_bases
+}
+
+export const saveLittleBullKnowledgeBase = async (
+  payload: LittleBullKnowledgeBaseUpsertRequest
+): Promise<LittleBullKnowledgeBase> => {
+  const response = await axiosInstance.post('/little-bull/admin/knowledge-bases', payload)
+  return response.data
+}
+
+export const estimateLittleBullEmbeddingCost = async (
+  payload: LittleBullEmbeddingCostEstimateRequest
+): Promise<LittleBullEmbeddingCostEstimateResponse> => {
+  const response = await axiosInstance.post('/little-bull/admin/embedding-cost-estimate', payload)
+  return response.data
+}
+
+export const attachLittleBullKnowledgeBaseDataPlane = async (
+  workspaceId: string
+): Promise<LittleBullKnowledgeBaseAttachResponse> => {
+  const response = await axiosInstance.post(`/little-bull/admin/knowledge-bases/${encodeURIComponent(workspaceId)}/attach-data-plane`)
+  return response.data
+}
+
+export const reindexLittleBullKnowledgeBase = async (
+  workspaceId: string,
+  approvalId?: string | null,
+  destructiveRebuild = false
+): Promise<LittleBullKnowledgeBaseReindexResponse> => {
+  const response = await axiosInstance.post(`/little-bull/admin/knowledge-bases/${encodeURIComponent(workspaceId)}/reindex`, {
+    approval_id: approvalId ?? null,
+    include_archived: true,
+    include_input_root: true,
+    destructive_rebuild: destructiveRebuild
+  })
+  return response.data
+}
+
+export const getLittleBullAdminAgents = async (
+  workspaceId: string
+): Promise<LittleBullAgentConfig[]> => {
+  const response = await axiosInstance.get('/little-bull/admin/agents', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data.agents
+}
+
+export const saveLittleBullAdminAgent = async (
+  workspaceId: string,
+  agent: LittleBullAgentConfig
+): Promise<LittleBullAgentConfig> => {
+  const response = await axiosInstance.post('/little-bull/admin/agents', agent, {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data
+}
+
+export const previewLittleBullAdminAgent = async (
+  workspaceId: string,
+  agent: LittleBullAgentConfig,
+  testInput: string = ''
+): Promise<LittleBullAgentStudioPreviewResponse> => {
+  const response = await axiosInstance.post('/little-bull/admin/agents/preview', {
+    workspace_id: workspaceId,
+    agent,
+    test_input: testInput
+  })
+  return response.data
+}
+
+export const getLittleBullConversations = async (
+  workspaceId: string
+): Promise<LittleBullConversation[]> => {
+  const response = await axiosInstance.get('/little-bull/conversations', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data.conversations
+}
+
+export const saveLittleBullConversation = async (
+  conversation: Omit<LittleBullConversation, 'conversation_id' | 'user_id' | 'message_count'> & {
+    conversation_id?: string | null
+  }
+): Promise<LittleBullConversation> => {
+  const response = await axiosInstance.post('/little-bull/conversations', conversation)
+  return response.data
+}
+
+export const exportLittleBullConversation = async (
+  conversationId: string,
+  format: 'md' | 'txt' | 'docx'
+): Promise<Blob> => {
+  const response = await axiosInstance.get(`/little-bull/conversations/${encodeURIComponent(conversationId)}/export`, {
+    params: { format },
+    responseType: 'blob'
+  })
+  return response.data
+}
+
+export const getLittleBullCorrelationSuggestions = async (
+  workspaceId: string
+): Promise<LittleBullCorrelationSuggestion[]> => {
+  const response = await axiosInstance.get('/little-bull/correlation-suggestions', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data.suggestions
+}
+
+export const createLittleBullCorrelationSuggestion = async (
+  payload: Pick<LittleBullCorrelationSuggestion, 'workspace_id' | 'source_label' | 'target_label' | 'reason'> & {
+    metadata?: Record<string, any>
+  }
+): Promise<LittleBullCorrelationSuggestion> => {
+  const response = await axiosInstance.post('/little-bull/correlation-suggestions', payload)
+  return response.data
+}
+
+export const decideLittleBullCorrelationSuggestion = async (
+  suggestionId: string,
+  decision: 'approve' | 'reject'
+): Promise<LittleBullCorrelationSuggestion> => {
+  const response = await axiosInstance.post(
+    `/little-bull/correlation-suggestions/${encodeURIComponent(suggestionId)}/${decision}`
+  )
+  return response.data
+}
+
+export const getLittleBullApprovals = async (): Promise<LittleBullApproval[]> => {
+  const response = await axiosInstance.get('/approvals')
+  return response.data.approvals
+}
+
+export const approveLittleBullApproval = async (
+  approvalId: string
+): Promise<LittleBullApproval> => {
+  const response = await axiosInstance.post(`/approvals/${encodeURIComponent(approvalId)}/approve`)
+  return response.data
+}
+
+export const rejectLittleBullApproval = async (
+  approvalId: string
+): Promise<LittleBullApproval> => {
+  const response = await axiosInstance.post(`/approvals/${encodeURIComponent(approvalId)}/reject`)
+  return response.data
+}
+
+export const getLittleBullAuditEvents = async (
+  limit: number = 100
+): Promise<LittleBullAuditEvent[]> => {
+  const response = await axiosInstance.get('/audit/events', { params: { limit } })
+  return response.data.events
+}
+
+export const getLittleBullCostSummary = async (
+  workspaceId: string
+): Promise<LittleBullCostSummaryResponse> => {
+  const response = await axiosInstance.get('/little-bull/costs/summary', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data
+}
+
+export const getLittleBullDossiers = async (
+  workspaceId: string
+): Promise<LittleBullKnowledgeDossier[]> => {
+  const response = await axiosInstance.get('/little-bull/dossiers', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data.dossiers
+}
+
+export const exportLittleBullDossier = async (
+  workspaceId: string,
+  dossierId: string,
+  payload: {
+    format: 'txt' | 'md' | 'docx' | 'xlsx'
+    destination: 'internal' | 'external'
+    approval_id?: string | null
+    include_audit?: boolean
+  }
+): Promise<Blob | { status: 'pending_approval'; message: string; approval: LittleBullApproval }> => {
+  const response = await axiosInstance.post(
+    `/little-bull/dossiers/${encodeURIComponent(dossierId)}/export`,
+    payload,
+    {
+      params: { workspace_id: workspaceId },
+      responseType: payload.destination === 'internal' || payload.approval_id ? 'blob' : 'json'
+    }
+  )
+  return response.data
+}
+
+export const getLittleBullLegalExtractions = async (
+  workspaceId: string
+): Promise<LittleBullLegalMatterExtractionRun[]> => {
+  const response = await axiosInstance.get('/little-bull/legal/extractions', {
+    params: { workspace_id: workspaceId }
+  })
+  return response.data.runs
 }
 
 /**
@@ -1114,12 +2001,19 @@ export const __resetPaginatedDocumentRequestsForTests = (): void => {
   }
   inFlightPaginatedDocumentRequests.clear()
   paginatedDocumentsPost = defaultPaginatedDocumentsPost
+  littleBullUploadPost = defaultLittleBullUploadPost
 }
 
 export const __setPaginatedDocumentsPostForTests = (
   post: typeof defaultPaginatedDocumentsPost
 ): void => {
   paginatedDocumentsPost = post
+}
+
+export const __setLittleBullUploadPostForTests = (
+  post: typeof defaultLittleBullUploadPost
+): void => {
+  littleBullUploadPost = post
 }
 
 /**
